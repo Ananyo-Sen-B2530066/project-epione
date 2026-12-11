@@ -1,0 +1,5 @@
+
+# Large trained model artifacts
+models/artifacts/hybrid_models/*.joblib
+models/artifacts/.DS_Store
+.DS_Store
