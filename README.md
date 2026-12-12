@@ -54,7 +54,7 @@ Restart FastAPI after rebuilding evidence or frontend assets. `GET /api/schema` 
 
 Use **Knowledge Graph & RAG** to search the index and inspect relationships, or **Patient Prediction → Generate explanation** for separate model and cited study statements. **LLM Security & Robustness** shows process-local counts, not prompt logs. `GET /api/knowledge`, `POST /api/knowledge/search` (`{"query":"previous admissions"}`), and `GET /api/security` expose those views. The query detector is heuristic; free text never reaches Ollama. Only vetted statements can be generated, and the backend attaches citations rather than allowing the LLM to invent them. This is a small, versioned corpus, not a literature search service or clinical guideline.
 
-**Local-only materials:** Git ignores `docs/` (including the dissertation, slides, screenshots and demo), literature directories, and the root project proposal. These files are not needed to build or run FedMed AI. The reviewed evidence statements and DOI references used by retrieval are included in [`app/backend/knowledge.py`](app/backend/knowledge.py); the API does not read the source PDFs at runtime.
+**Results report:** [FedMed AI Results and Explanations (Word)](docs/final/results-and-explanations.docx) is the only document under `docs/` that is not ignored. The dissertation, slides, screenshots, demo, literature directories, and root project proposal remain local-only. These files are not needed to build or run FedMed AI. The reviewed evidence statements and DOI references used by retrieval are included in [`app/backend/knowledge.py`](app/backend/knowledge.py); the API does not read the source PDFs at runtime.
 
 ### Encounter defaults and workflow checks
 

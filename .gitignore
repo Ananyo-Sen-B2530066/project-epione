@@ -1,5 +1,8 @@
 # Local research and submission materials
-/docs/
+/docs/*
+!/docs/final/
+/docs/final/*
+!/docs/final/results-and-explanations.docx
 literature/
 /[Pp]roject [Pp]roposal*.pdf
 /[Pp]roject [Pp]roposal*.docx
