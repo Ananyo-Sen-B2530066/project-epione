@@ -1,12 +1,86 @@
 # Explainable Privacy-Preserving Diabetes Readmission Prediction Using Federated Learning
 
-> **Project status:** Data preparation, centralized baseline modelling, SHAP explainability, standalone DNN training, and initial device benchmarking have been completed. Hybrid-model implementation, federated learning, differential privacy, poisoning defence, and final integrated evaluation remain in progress.
+FedMed AI is a local research application for predicting 30-day hospital readmission at discharge. FastAPI serves a calibrated five-client FedAvg neural network; the React dashboard shows the estimate, its validation-cohort percentile, and signed SHAP contributions. Graph RAG retrieves cited literature separately from patient-specific findings, and local Llama generation is restricted to approved statements.
+
+On 15,000 held-out encounters, the deployed model achieved **0.213 average precision** and **0.659 ROC-AUC**. Calibration reduced Brier score from **0.215 to 0.096**. The five sites are simulated; the project does not establish clinical utility, differential privacy, or secure aggregation.
+
+### Run the dashboard
+
+From the repository root, with Python 3.12 and Node.js 22.12+:
+
+```sh
+python3.12 -m venv app/backend/.venv
+app/backend/.venv/bin/python -m pip install -r app/backend/requirements.txt
+npm ci --prefix app/frontend
+npm run build --prefix app/frontend
+app/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open **http://127.0.0.1:8000/workspace**. For frontend development, keep the API running and use `npm run dev --prefix app/frontend`; Vite proxies `/api` to FastAPI. API documentation is available at `/docs`.
+
+**Alternate port:** launch FastAPI with `--port 8001`, then run `FEDMED_API_ORIGIN=http://127.0.0.1:8001 npm run dev --prefix app/frontend`. Restart Vite after changing the proxy target. When opening `/workspace` directly on FastAPI, no proxy is involved.
+
+**Local files required to start the API:** `models/artifacts/dnn_data/{preprocessor.joblib,metadata.json,X_train.npz,X_validation.npz}`, `federated_learning/results/best_federated_model.npz`, and `app/backend/evidence.json`. A ZIP containing only `app/` is insufficient. Keep the repository-relative paths intact. The React build also imports saved experiment summaries from `federated_learning/results/`. Training, evaluation and tests need the additional labeled splits and saved test predictions. Startup verifies the checkpoint and preprocessing SHA-256 hashes against the evidence file.
+
+For local LLM summaries, start Ollama (`ollama serve` if it is not running) and install `ollama pull llama3.2:3b` once. To use a different installed model, set `FEDMED_LLM_MODEL` when starting the API. **Patient Prediction → Predict & explain → Generate explanation** exercises the complete workflow with a synthetic encounter. The LLM receives allowed SHAP statements and matching reviewed literature statements via loopback. The server checks its choices; an unavailable model or invalid response yields a distinctly labelled template. There are no cloud keys or outbound inference requests.
+
+### What the results mean
+
+- **Serving:** `app/backend/inference.py` uses the fitted Experiment B preprocessor and `federated_learning/results/best_federated_model.npz`. The schema exposes 44 editable inputs; eight indicators are derived. Synthetic defaults are visible in the form. The API checks artifact hashes and encoded feature order on startup; only use trusted joblib files. The early-stopped run completed 15 rounds and selected round 11. The 20-round history is a separately labelled archived experiment.
+- **Risk:** Logistic calibration is fitted on the validation split only. The held-out test split is used for evaluation; it is not used to choose thresholds. Lower/middle/upper refer to thirds of the validation score distribution, not clinical cutoffs. Calibration does not establish an individual confidence interval.
+- **Percentile:** `validation_percentile = 100 × count(validation probabilities ≤ submitted probability) / validation_count`. The API scores and sorts the 15,059 validation encounters once at startup. This rank is neither readmission probability nor individual confidence.
+- **Attribution:** Each original categorical one-hot block travels together with its missingness flag. Twelve seeded training references and forward/reverse random permutations approximate interventional Shapley contributions on the calibrated probability scale. Contributions sum to the estimate minus reference mean. Correlated features, reference choice and finite sampling affect the allocation. The global chart averages absolute contributions across 96 seeded validation encounters.
+- **Evaluation:** `app/backend/evidence.json` records full-test checkpoint parity, test PR-AUC and ROC-AUC, 300 patient-level bootstrap resamples, Brier scores, calibration deciles and age-group summaries. The compact 32-unit-MLP experiment in `app/backend/benchmark.json` compares centralized training with five-site FedAvg under random patient assignment and age-skewed assignment. It controls architecture and data passes, not optimizer update count. One seed and historical simulated sites do not establish superiority, fairness, or generalizability.
+- **Privacy boundary:** Local synthetic research use only. The API processes encounter features in memory on the serving machine; training partitions simulate sites on a single host. Neither FedAvg nor loopback deployment provides formal privacy guarantees. The application has no authentication or hospital deployment controls.
+
+### Reproduce and verify
+
+Use the same Python environment as above. The saved `dnn_data` matrices, metadata, fitted preprocessor, checkpoint and matching early-stopping probability export must be present.
+
+```sh
+app/backend/.venv/bin/python -m app.backend.evaluate
+app/backend/.venv/bin/python -m app.backend.global_importance
+app/backend/.venv/bin/python -m app.backend.benchmark
+app/backend/.venv/bin/python -m unittest -v app.backend.test_workflow
+npm run lint --prefix app/frontend
+npm run build --prefix app/frontend
+```
+
+Restart FastAPI after rebuilding evidence or frontend assets. `GET /api/schema` returns supported fields and defaults. `POST /api/predict`, `/api/shap` and `/api/narrative` each accept e.g. `{"features":{"age_midpoint":75,"number_inpatient":2}}`. The narrative endpoint computes its own attributions and does not accept user prompts or browser-supplied explanations.
+
+### Literature retrieval and LLM security
+
+**Graph RAG and local LLM security.** `app/backend/knowledge.py` contains reviewed, page-cited paraphrases from the three papers in `docs/literature/`. The graph covers diabetes encounters, utilization, medication use, comorbidities, readmission and federation methods. The local search index uses TF-IDF, synonym expansion and truncated SVD (latent semantic analysis). Ranking combines cosine similarity (65%) with proximity along reviewed directed relationships (35%). Search results may include adjacent concepts; a patient narrative requires a direct match to a top-three SHAP feature and otherwise omits literature. No literature enters the predictive model.
+
+Use **Knowledge Graph & RAG** to search the index and inspect relationships, or **Patient Prediction → Generate explanation** for separate model and cited study statements. **LLM Security & Robustness** shows process-local counts, not prompt logs. `GET /api/knowledge`, `POST /api/knowledge/search` (`{"query":"previous admissions"}`), and `GET /api/security` expose those views. The query detector is heuristic; free text never reaches Ollama. Only vetted statements can be generated, and the backend attaches citations rather than allowing the LLM to invent them. This is a small, versioned corpus, not a literature search service or clinical guideline.
+
+**Local-only materials:** Git ignores `docs/` (including the dissertation, slides, screenshots and demo), literature directories, and the root project proposal. These files are not needed to build or run FedMed AI. The reviewed evidence statements and DOI references used by retrieval are included in [`app/backend/knowledge.py`](app/backend/knowledge.py); the API does not read the source PDFs at runtime.
+
+### Encounter defaults and workflow checks
+
+| Inputs | Fictional starting encounter |
+|---|---|
+| Overview (4) | Age midpoint 65, 4 hospital days, 1 prior inpatient visit, 12 medications. |
+| Admission and demographics (7) | Emergency admission from Emergency Room; discharged to home. Specialty, payer, race and gender are Unknown. |
+| Visits, tests and diagnoses (10) | No prior emergency or outpatient visits; 40 lab procedures, 1 procedure, 6 diagnoses. Diagnosis groups 250, 401 and Unknown. Serum glucose and A1C not measured. |
+| Medication status (23) | Diabetes medication Yes, change No, metformin Steady; remaining drugs and combinations No. |
+| Derived indicators (8) | The three diagnosis groups, payer, race, specialty, glucose and A1C each determine a missingness flag. The form displays these read-only. |
+
+The browser uses the API schema for numeric ranges and categorical choices. The API independently rejects unrecognized fields, invalid categories and unsupported age-band midpoints. Missing input keys use the synthetic defaults, not patient-specific imputations. Inspect a benchmark protocol and round on **Federated Learning** for encounter-weighted aggregation, client loss, and post-round validation metrics. These are measurements from the five-epoch matched benchmark, separate from both the archived 20-round history and the early-stopped deployment.
+
+To repeat the browser acceptance check and refresh the screenshots, start the API, build the dashboard, have Google Chrome and the local Ollama model available, then run:
+
+```sh
+uv run --no-project --python python3.12 --with playwright app/frontend/check_workflow.py
+```
+
+Set `FEDMED_DASHBOARD_URL` to test a Vite URL instead. The check enters a synthetic encounter, verifies browser validation, injects a failed SHAP request, retries successfully, generates a real Ollama summary, and navigates the explanation, federated and privacy views. Backend tests separately cover invalid requests, prediction parity, SHAP additivity, percentile calculation and language fallback.
 
 ## 1. Project overview
 
 This project investigates the prediction of early hospital readmission among patients with diabetes using the **UCI Diabetes 130-US Hospitals dataset (1999–2008)**.
 
-The broader research direction is to develop an explainable and privacy-preserving readmission-prediction framework. The planned work includes centralized machine-learning baselines, hybrid ensembles, federated deep learning, privacy mechanisms, and model explanations.
+The experiments compare centralized baselines, hybrid ensembles, and simulated federated training. The following sections record the dataset and notebook experiments underlying the application.
 
 The prediction point used in the current experiments is **discharge time**, after discharge-related information is available.
 

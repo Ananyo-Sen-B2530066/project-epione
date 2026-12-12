@@ -1,0 +1,8 @@
+{
+  "pr_auc": 0.210468854193646,
+  "roc_auc": 0.6578738783426283,
+  "brier": 0.21454183622740583,
+  "positive_rate": 0.112,
+  "best_validation_round": 11,
+  "best_validation_pr_auc": 0.24721212102469275
+}

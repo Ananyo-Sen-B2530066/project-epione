@@ -1,0 +1,14 @@
+{
+  "pr_auc": 0.21324914342767204,
+  "roc_auc": 0.6592432387744888,
+  "brier": 0.21485092683861276,
+  "positive_rate": 0.112,
+  "best_validation_round": 11,
+  "best_validation_pr_auc": 0.2494354367309196,
+  "last_completed_round": 15,
+  "early_stopping_triggered": true,
+  "stopped_round": 15,
+  "max_rounds": 20,
+  "patience": 4,
+  "min_delta": 0.0001
+}

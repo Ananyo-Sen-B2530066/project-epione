@@ -1,5 +1,24 @@
+# Local research and submission materials
+/docs/
+literature/
+/[Pp]roject [Pp]roposal*.pdf
+/[Pp]roject [Pp]roposal*.docx
+/app.zip
 
-# Large trained model artifacts
+# Large optional model artifacts (keep the serving checkpoint and preprocessor)
 models/artifacts/hybrid_models/*.joblib
-models/artifacts/.DS_Store
+
+# Workstation files, dependencies and generated builds
 .DS_Store
+.Rhistory
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+node_modules/
+/app/frontend/dist/
+.env
+.env.*
+!.env.example
